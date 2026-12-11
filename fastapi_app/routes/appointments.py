@@ -8,11 +8,24 @@ from fastapi_app.auth import get_current_user
 router = APIRouter()
 
 
+def validate_doctor(db, doctor_id, tenant_id):
+    doctor = db.get(models.User, doctor_id)
+    if not doctor or doctor.tenant_id != tenant_id or doctor.role != 'doctor':
+        raise HTTPException(status_code=400, detail='Invalid doctor for tenant')
+
+
+
 @router.post('/', response_model=schemas.AppointmentOut, status_code=201)
 def create_appointment(appointment: schemas.AppointmentCreate, db: Session = Depends(get_db), user = Depends(get_current_user)):
     """Create a new appointment"""
+    if appointment.tenant_id != user.tenant_id:
+        raise HTTPException(status_code=403, detail='Not authorized for tenant')
+    if appointment.start_time >= appointment.end_time:
+        raise HTTPException(status_code=400, detail='start_time must be before end_time')
+    validate_doctor(db, appointment.doctor_id, user.tenant_id)
     # conflict check
     conflict = db.query(models.Appointment).filter(
+        models.Appointment.tenant_id == user.tenant_id,
         models.Appointment.doctor_id == appointment.doctor_id,
         models.Appointment.appointment_date == appointment.appointment_date,
         models.Appointment.status != 'canceled',
@@ -39,8 +52,8 @@ def create_appointment(appointment: schemas.AppointmentCreate, db: Session = Dep
 
 @router.get('/{appointment_id}', response_model=schemas.AppointmentOut)
 def get_appointment(appointment_id: int, db: Session = Depends(get_db), user = Depends(get_current_user)):
-    apt = db.query(models.Appointment).get(appointment_id)
-    if not apt:
+    apt = db.get(models.Appointment, appointment_id)
+    if not apt or apt.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail='Appointment not found')
     if user.role != 'admin' and user.id not in (apt.patient_id, apt.doctor_id):
         raise HTTPException(status_code=403, detail='Not authorized')
@@ -50,6 +63,7 @@ def get_appointment(appointment_id: int, db: Session = Depends(get_db), user = D
 @router.get('/', response_model=List[schemas.AppointmentOut])
 def list_appointments(db: Session = Depends(get_db), user = Depends(get_current_user)):
     apts = db.query(models.Appointment).filter(
+        models.Appointment.tenant_id == user.tenant_id,
         (models.Appointment.patient_id == user.id) | (models.Appointment.doctor_id == user.id)
     ).all()
     return apts
@@ -57,12 +71,14 @@ def list_appointments(db: Session = Depends(get_db), user = Depends(get_current_
 
 @router.patch('/{appointment_id}')
 def update_appointment(appointment_id: int, payload: schemas.AppointmentUpdate, db: Session = Depends(get_db), user = Depends(get_current_user)):
-    apt = db.query(models.Appointment).get(appointment_id)
-    if not apt:
+    apt = db.get(models.Appointment, appointment_id)
+    if not apt or apt.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail='Appointment not found')
     if user.role != 'admin' and user.id not in (apt.patient_id, apt.doctor_id):
         raise HTTPException(status_code=403, detail='Not authorized')
 
+    if payload.tenant_id is not None and payload.tenant_id != user.tenant_id:
+        raise HTTPException(status_code=403, detail='Cannot change tenant')
     new_date = apt.appointment_date
     new_start = apt.start_time
     new_end = apt.end_time
@@ -77,10 +93,12 @@ def update_appointment(appointment_id: int, payload: schemas.AppointmentUpdate, 
     if payload.doctor_id is not None:
         new_doctor = payload.doctor_id
 
+    validate_doctor(db, new_doctor, user.tenant_id)
     if new_start >= new_end:
         raise HTTPException(status_code=400, detail='start_time must be before end_time')
 
     conflict = db.query(models.Appointment).filter(
+        models.Appointment.tenant_id == user.tenant_id,
         models.Appointment.doctor_id == new_doctor,
         models.Appointment.appointment_date == new_date,
         models.Appointment.id != appointment_id,
@@ -107,8 +125,8 @@ def update_appointment(appointment_id: int, payload: schemas.AppointmentUpdate, 
 
 @router.patch('/{appointment_id}/cancel')
 def cancel_appointment(appointment_id: int, db: Session = Depends(get_db), user = Depends(get_current_user)):
-    apt = db.query(models.Appointment).get(appointment_id)
-    if not apt:
+    apt = db.get(models.Appointment, appointment_id)
+    if not apt or apt.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail='Appointment not found')
     if user.role != 'admin' and user.id not in (apt.patient_id, apt.doctor_id):
         raise HTTPException(status_code=403, detail='Not authorized')

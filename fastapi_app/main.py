@@ -17,7 +17,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(appointments_module.router, prefix="/appointments", tags=["appointments"]) 
+app.include_router(appointments_module.router, prefix="/appointments", tags=["appointments"])
 app.include_router(auth_module.router, prefix="/auth", tags=["auth"])
 
 

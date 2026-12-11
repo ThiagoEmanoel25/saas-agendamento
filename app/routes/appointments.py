@@ -21,7 +21,7 @@ def create_appointment():
         return jsonify({"error": str(e)}), 400
 
     current_user_id = get_jwt_identity()
-    
+
     try:
         appointment = Appointment(
             doctor_id=data.doctor_id,
@@ -32,10 +32,10 @@ def create_appointment():
             tenant_id=request.json.get('tenant_id', 1),
             status=data.status
         )
-        
+
         db.session.add(appointment)
         db.session.commit()
-        
+
         return jsonify({
             "id": appointment.id,
             "status": appointment.status,
@@ -52,10 +52,10 @@ def get_appointment(appointment_id):
     """Get appointment details"""
     try:
         appointment = Appointment.query.get(appointment_id)
-        
+
         if not appointment:
             return jsonify({"error": "Appointment not found"}), 404
-        
+
         return jsonify({
             "id": appointment.id,
             "doctor_id": appointment.doctor_id,
@@ -220,12 +220,12 @@ def list_appointments():
     """List all appointments for the current user"""
     try:
         current_user_id = get_jwt_identity()
-        
+
         appointments = Appointment.query.filter(
-            (Appointment.patient_id == current_user_id) | 
+            (Appointment.patient_id == current_user_id) |
             (Appointment.doctor_id == current_user_id)
         ).all()
-        
+
         return jsonify({
             "appointments": [
                 {

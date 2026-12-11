@@ -10,6 +10,9 @@ router = APIRouter()
 
 @router.post('/register', status_code=201)
 def register(payload: schemas.UserRegister, db: Session = Depends(get_db)):
+    tenant = db.get(models.Tenant, payload.tenant_id)
+    if not tenant or not tenant.is_active:
+        raise HTTPException(status_code=400, detail='Invalid tenant')
     # validate existence
     if db.query(models.User).filter(models.User.email == payload.email).first():
         raise HTTPException(status_code=409, detail='Email already exists')

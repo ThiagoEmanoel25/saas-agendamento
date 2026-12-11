@@ -7,3 +7,5 @@ psycopg2-binary
 werkzeug
 pydantic==2.10.4
 pytest
+
+email-validator

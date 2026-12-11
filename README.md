@@ -51,7 +51,7 @@ O repositório continha testes legados para Flask; eles foram movidos para `lega
 
 Para rodar testes atuais (quando adicionados para FastAPI):
 ```bash
-pip install pytest
+pip install -r requirements-dev.txt
 python3 -m pytest -v
 ```
 
@@ -96,3 +96,18 @@ npm run dev
 ```
 
 Ele usa `http://localhost:8000` como API por padrao. Para alterar, defina `NUXT_PUBLIC_API_BASE`.
+
+## Integração do PR Dev
+
+O backend ativo continua sendo FastAPI. A implementação Flask da branch Dev foi
+preservada em `legacy/flask_dev/` apenas para referência; ela não deve ser exposta
+como serviço. As rotas antigas não substituem o backend atual.
+
+Defina `JWT_SECRET_KEY` com um segredo próprio antes de executar login e
+`DATABASE_URL` para o banco desejado. Sem URL, o desenvolvimento usa SQLite local.
+Os testes usam um banco isolado em memória. O workflow em `.github/workflows/ci.yml`
+executa os testes automaticamente.
+
+O registro público mantém o comportamento de entrada por clínica existente;
+um fluxo de convites/aprovação e uma restrição transacional contra agendamentos
+simultâneos continuam pendentes antes de uso em produção com dados de pacientes.
